@@ -1,376 +1,189 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WXRW — Web XR World | Descubra e experimente mundos WebXR</title>
-  <meta name="description" content="Vitrine e diretório de descoberta de experiências WebXR para Meta Quest, celular e desktop." />
-
-  <!-- Fonte Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            xr: {
-              bg: '#07090E',
-              surface: '#10141F',
-              surface2: '#151B2A',
-              border: '#1E2638',
-              cyan: '#00E5FF',
-              violet: '#7C4DFF',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Supabase JS SDK v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Nissan Silvia S15 D1 + Chief Engineer // Ultra WebXR AR (Quest 3S)</title>
   <style>
-    html {
-      background-color: #07090E;
-      color: #F4F7FC;
-      scroll-behavior: smooth;
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: #080c14;
+      font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
+
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 10;
+      background: linear-gradient(135deg, rgba(10, 15, 24, 0.92), rgba(18, 25, 38, 0.86));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(249, 115, 22, 0.50);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.62);
+      border-radius: 14px; padding: 10px 12px; max-width: 650px; pointer-events: auto;
+    }
+    .hud-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .hud-title { font-size: 12px; font-weight: 900; letter-spacing: 0.6px; color: #fb923c; text-transform: uppercase; }
+    .hud-title span { color: #4ade80; }
+    .hud-title em { color: #ef4444; font-style: normal; }
+    .status-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(249, 115, 22, 0.16); color: #fed7aa; border: 1px solid rgba(249, 115, 22, 0.55);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .hud-main-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    button.tac-btn {
+      appearance: none; border: 1px solid rgba(148, 163, 184, 0.30);
+      background: linear-gradient(180deg, #222a38, #141a24);
+      color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 6px 10px;
+      border-radius: 9px; cursor: pointer; transition: all 0.14s ease;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    button.tac-btn:hover { border-color: #fb923c; color: #ffffff; transform: translateY(-1px); }
+    button.tac-btn:active { transform: translateY(0) scale(0.97); }
+    button.tac-btn.ar-primary {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      border-color: #fdba74; color: #ffffff; font-size: 11.5px; padding: 7px 12px;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.42);
+    }
+    button.tac-btn.board-btn {
+      background: linear-gradient(135deg, #0284c7, #1d4ed8);
+      border-color: #7dd3fc; color: #fff;
+    }
+    button.tac-btn.active { background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #fca5a5; color: #fff; }
+    button.tac-btn.cyan-on { background: linear-gradient(135deg, #059669, #047857); border-color: #6ee7b7; color: #fff; }
+    button.tac-btn.amber-on { background: linear-gradient(135deg, #d97706, #92400e); border-color: #fde68a; color: #fff; }
+
+    #sub-bar {
+      margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      padding-top: 7px; border-top: 1px solid rgba(148, 163, 184, 0.18);
     }
 
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background-color: #07090E;
-      background-image:
-        radial-gradient(circle at 12% 0%, rgba(0, 229, 255, 0.08), transparent 34%),
-        radial-gradient(circle at 88% 8%, rgba(124, 77, 255, 0.09), transparent 36%);
-      min-height: 100vh;
-      overflow-x: hidden;
-      transition: font-size 0.2s ease;
+    #ar-scan-bar {
+      display: none; margin-top: 7px; flex-wrap: wrap; gap: 5px; align-items: center;
+      padding-top: 7px; border-top: 1px solid rgba(56, 189, 248, 0.35);
     }
+    #ar-scan-bar.visible { display: flex; }
 
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #07090E; }
-    ::-webkit-scrollbar-thumb { background: #1E2638; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #33415E; }
+    #drawer-panel {
+      display: none; margin-top: 9px; padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    #drawer-panel.open { display: block; }
+    .drawer-info { font-size: 10px; color: #94a3b8; line-height: 1.52; margin-bottom: 8px; }
+    .drawer-info b { color: #e2e8f0; }
+    .drawer-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #telemetry-bar {
+      margin-top: 7px; display: flex; flex-wrap: wrap; gap: 10px;
+      font-size: 10px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #telemetry-bar b { color: #fdba74; }
+    #telemetry-bar b.fps-ok { color: #4ade80; }
+    #telemetry-bar b.mode-hi { color: #38bdf8; }
+    #telemetry-bar b.boost-on { color: #ef4444; }
 
-    .btn-xr-primary {
-      background: linear-gradient(135deg, #00E5FF 0%, #7C4DFF 100%);
-      color: #060911;
-      font-weight: 800;
-      box-shadow: 0 0 22px rgba(0, 229, 255, 0.24);
-      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    #toast {
+      position: fixed; top: 14px; right: 14px; z-index: 16;
+      background: rgba(12, 18, 26, 0.94); border: 1px solid rgba(249, 115, 22, 0.72);
+      color: #ffedd5; padding: 7px 12px; border-radius: 10px;
+      font-size: 11px; font-weight: 700; opacity: 0; transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; max-width: 440px;
     }
-    .btn-xr-primary:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 0 30px rgba(0, 229, 255, 0.4);
-      filter: brightness(1.06);
-    }
-
-    .xr-card {
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .xr-card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(0, 229, 255, 0.45);
-      box-shadow: 0 14px 36px -12px rgba(0, 229, 255, 0.16);
-    }
-
-    body.quest-mode {
-      font-size: 18px;
-    }
-    body.quest-mode .quest-target {
-      padding-top: 0.85rem !important;
-      padding-bottom: 0.85rem !important;
-      padding-left: 1.3rem !important;
-      padding-right: 1.3rem !important;
-      font-size: 1.05rem !important;
-    }
-    body.quest-mode .quest-chip {
-      padding: 0.55rem 1.1rem !important;
-      font-size: 0.98rem !important;
-    }
-    body.quest-mode .quest-card-grid {
-      gap: 1.75rem !important;
-    }
-    body.quest-mode .quest-title {
-      font-size: 1.3rem !important;
-      line-height: 1.35 !important;
-    }
-    body.quest-mode input,
-    body.quest-mode textarea,
-    body.quest-mode select {
-      min-height: 52px;
-      font-size: 1.05rem !important;
-    }
+    #toast.visible { opacity: 1; transform: translateY(0); }
   </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
-<body class="antialiased selection:bg-xr-cyan/30 selection:text-white">
+<body>
+  <div id="canvas-container"></div>
+  <div id="toast">Silvia S15 D1 + Chief Engineer Ultra prontos!</div>
 
-  <!-- CABEÇALHO FIXO -->
-  <header class="sticky top-0 z-40 border-b border-xr-border bg-xr-bg/85 backdrop-blur-xl">
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-      <button id="btnLogoHome" type="button" onclick="resetAllFilters()" class="group flex items-center gap-3 rounded-xl text-left focus:outline-none">
-        <div class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-xr-cyan to-xr-violet p-[2px] shadow-lg shadow-xr-cyan/20">
-          <div class="flex h-full w-full items-center justify-center rounded-[10px] bg-xr-bg">
-            <svg class="h-5 w-5 text-xr-cyan transition-transform duration-300 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 8.5C2 6.57 3.57 5 5.5 5h13C20.43 5 22 6.57 22 8.5v6c0 1.93-1.57 3.5-3.5 3.5h-2.18a2 2 0 0 1-1.66-.89l-1.33-2a1.6 1.6 0 0 0-2.66 0l-1.33 2a2 2 0 0 1-1.66.89H5.5C3.57 18 2 16.43 2 14.5v-6Z"/>
-              <circle cx="8" cy="11.5" r="1.5" fill="currentColor" stroke="none"/>
-              <circle cx="16" cy="11.5" r="1.5" fill="currentColor" stroke="none"/>
-            </svg>
-          </div>
-        </div>
-        <div>
-          <span class="block text-xl font-black tracking-tight text-white">WXRW</span>
-          <span class="block text-[11px] font-medium tracking-wide text-slate-400">Web XR World</span>
-        </div>
-      </button>
-
-      <div class="flex items-center gap-2 sm:gap-3">
-        <button
-          id="btnQuestMode"
-          type="button"
-          onclick="toggleQuestMode()"
-          aria-pressed="false"
-          title="Amplia fontes, botões e espaçamentos para uso com o ponteiro do Meta Quest"
-          class="quest-target flex items-center gap-2 rounded-xl border border-xr-border bg-xr-surface px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-xr-cyan/50 hover:text-white sm:text-sm"
-        >
-          <svg class="h-4 w-4 text-xr-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="6" width="20" height="12" rx="4"/>
-            <path d="M9 12h.01M15 12h.01"/>
-          </svg>
-          <span class="hidden sm:inline">Modo Quest</span>
-          <span id="questModeDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
-        </button>
-
-        <button
-          id="btnOpenPublish"
-          type="button"
-          onclick="openPublishModal()"
-          class="quest-target btn-xr-primary flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:px-4 sm:text-sm"
-        >
-          <span>+ Publicar Experiência</span>
-        </button>
-      </div>
+  <div id="hud-top">
+    <div class="hud-header">
+      <span class="hud-title"><span>S15 D1 // 04</span> + <em>CHIEF ENGINEER</em> • Ultra WebXR</span>
+      <span id="status-pill" class="status-pill">DESKTOP 2D</span>
     </div>
-  </header>
 
-  <!-- CONTEÚDO PRINCIPAL -->
-  <main class="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
-    <section class="mb-8 rounded-3xl border border-xr-border bg-xr-surface/80 p-5 shadow-2xl backdrop-blur sm:p-8">
-      <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div class="max-w-2xl">
-          <div class="inline-flex items-center gap-2 rounded-full border border-xr-cyan/30 bg-xr-cyan/10 px-3 py-1 text-xs font-bold text-xr-cyan">
-            <span class="h-1.5 w-1.5 rounded-full bg-xr-cyan"></span>
-            <span>Meta Quest • Celular • Desktop</span>
-          </div>
-          <h1 class="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">
-            Descubra e experimente mundos WebXR em 1 clique
-          </h1>
-          <p class="mt-2 text-sm text-slate-400 sm:text-base">
-            Explore criações independentes em Realidade Mista e VR direto no navegador, sem instalar nada.
-          </p>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2.5 sm:gap-3 lg:shrink-0">
-          <div class="rounded-2xl border border-xr-border bg-xr-bg/90 px-3.5 py-3 text-center sm:px-5">
-            <p id="statTotalExps" class="text-lg font-black text-white sm:text-2xl">0</p>
-            <p class="text-[11px] font-medium text-slate-400">Experiências</p>
-          </div>
-          <div class="rounded-2xl border border-xr-border bg-xr-bg/90 px-3.5 py-3 text-center sm:px-5">
-            <p id="statTotalCreators" class="text-lg font-black text-white sm:text-2xl">0</p>
-            <p class="text-[11px] font-medium text-slate-400">Criadores</p>
-          </div>
-          <div class="rounded-2xl border border-xr-cyan/30 bg-xr-cyan/5 px-3.5 py-3 text-center sm:px-5">
-            <p id="statTotalLaunches" class="text-lg font-black text-xr-cyan sm:text-2xl">0</p>
-            <p class="text-[11px] font-medium text-xr-cyan/80">Sessões</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-6">
-        <div class="relative">
-          <svg class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Buscar por título, descrição, categoria ou @criador..."
-            class="w-full rounded-2xl border border-xr-border bg-xr-bg py-3.5 pl-12 pr-4 text-sm text-white placeholder-slate-400 outline-none transition focus:border-xr-cyan focus:ring-2 focus:ring-xr-cyan/20 sm:text-base"
-          />
-        </div>
-      </div>
-    </section>
-
-    <section class="mb-7 space-y-3">
-      <div class="flex items-center justify-between gap-4">
-        <div id="categoryFilters" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"></div>
-        <span id="resultsCount" class="hidden shrink-0 text-xs font-semibold text-slate-400 md:inline"></span>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-xr-border bg-xr-surface/70 p-3 sm:px-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="mr-1 text-xs font-bold uppercase tracking-wider text-slate-400">Compatibilidade:</span>
-          <div id="compatFilters" class="flex flex-wrap items-center gap-1.5"></div>
-        </div>
-
-        <button
-          id="btnFilterFavorites"
-          type="button"
-          onclick="toggleFavoritesFilter()"
-          class="quest-chip flex items-center gap-1.5 rounded-xl border border-xr-border bg-xr-bg px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:border-rose-400/60 hover:text-white"
-        >
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-          </svg>
-          <span>Favoritos</span>
-          <span id="favoritesCountBadge" class="rounded-full bg-xr-surface px-1.5 py-0.5 text-[10px]">0</span>
-        </button>
-      </div>
-    </section>
-
-    <section aria-label="Experiências WebXR">
-      <div id="loadingState" class="hidden rounded-3xl border border-xr-border bg-xr-surface/50 px-6 py-16 text-center">
-        <div class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-xr-cyan border-t-transparent"></div>
-        <p class="text-sm font-semibold text-slate-300">Carregando experiências WebXR...</p>
-      </div>
-
-      <div id="catalogGrid" class="quest-card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
-
-      <div id="emptyState" class="hidden rounded-3xl border border-dashed border-xr-border bg-xr-surface/50 px-6 py-16 text-center">
-        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-xr-bg text-xr-cyan">
-          <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-white">Nenhuma experiência encontrada</h3>
-        <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">
-          Ainda não há experiências neste filtro ou o catálogo está esperando a primeira publicação.
-        </p>
-        <div class="mt-5 flex flex-wrap justify-center gap-3">
-          <button id="btnResetFilters" type="button" onclick="resetAllFilters()" class="quest-target rounded-xl border border-xr-border bg-xr-bg px-4 py-2 text-sm font-bold text-slate-200 transition hover:border-xr-cyan hover:text-white">
-            Limpar filtros
-          </button>
-          <button type="button" onclick="openPublishModal()" class="quest-target btn-xr-primary rounded-xl px-5 py-2 text-sm">
-            + Publicar a primeira agora
-          </button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- RODAPÉ -->
-  <footer class="border-t border-xr-border bg-xr-surface/50">
-    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-center sm:flex-row sm:px-6 sm:text-left">
-      <div>
-        <div class="flex items-center justify-center gap-2 sm:justify-start">
-          <span class="text-base font-black tracking-tight text-white">WXRW</span>
-          <span class="text-xs text-slate-400">• Web XR World</span>
-        </div>
-        <p class="mt-1 text-xs text-slate-400">Vitrine aberta para criadores e exploradores de experiências WebXR.</p>
-      </div>
-
-      <div class="inline-flex items-center gap-2 rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-medium text-slate-300">
-        <span id="connectionStatusDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
-        <span id="connectionStatusText">Conectando ao Supabase...</span>
-      </div>
+    <div class="hud-main-row">
+      <button id="btn-xr" class="tac-btn ar-primary">🥽 Entrar em AR (Quest 3S)</button>
+      <button id="btn-board" class="tac-btn board-btn">🏎️ Embarcar no S15 (B)</button>
+      <button id="btn-doors" class="tac-btn">🚪 Portas (O)</button>
+      <button id="btn-hood" class="tac-btn">🔧 Capô (M)</button>
+      <button id="btn-trunk" class="tac-btn">📦 Mala (P)</button>
+      <button id="btn-drawer" class="tac-btn">⚙️ Mais</button>
     </div>
-  </footer>
 
-  <!-- MODAL: DETALHES DA EXPERIÊNCIA -->
-  <div id="expModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" role="dialog" aria-modal="true">
-    <div class="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface shadow-2xl">
-      <button id="btnCloseExpModal" type="button" onclick="closeExpModal(true)" aria-label="Fechar detalhes" class="quest-target absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg/90 text-slate-200 backdrop-blur transition hover:border-xr-cyan hover:text-white">
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-      <div id="expModalContent"></div>
+    <div id="sub-bar">
+      <button class="tac-btn active" data-tool="0">📱 1. Tablet</button>
+      <button class="tac-btn" data-tool="1">⏲️ 2. Manômetro</button>
+      <button class="tac-btn" data-tool="2">⚡ 3. Multímetro</button>
+      <button class="tac-btn" data-tool="3">🔧 4. Torquímetro</button>
+      <button class="tac-btn" data-tool="4">✋ 5. Livre</button>
+      <button id="btn-use" class="tac-btn amber-on">⚡ Usar (Q)</button>
+      <button id="btn-boost" class="tac-btn active">🔥 Drift Boost (Espaço)</button>
+    </div>
+
+    <div id="ar-scan-bar">
+      <button id="btn-room-cap" class="tac-btn board-btn">📡 Capturar Sala (Quest 3S)</button>
+      <button id="btn-bake-scan" class="tac-btn cyan-on">🔒 Travar Scan &amp; Jogar (Gatilho Esq.)</button>
+      <button id="btn-rescan" class="tac-btn">🔄 Re-escanear</button>
+      <button id="btn-occ-vis" class="tac-btn">👁️ Oclusão: Invisível</button>
+    </div>
+
+    <div id="telemetry-bar">
+      <span>Controle: <b id="tel-mode" class="mode-hi">Chief Engineer (A Pé)</b></span>
+      <span>Vel S15: <b id="tel-spd">0 km/h</b></span>
+      <span>Drift: <b id="tel-drift">0°</b></span>
+      <span>Scan AR: <b id="tel-scan">Desktop</b></span>
+      <span>Escala AR: <b id="tel-scale">7,0 cm (Padrão)</b></span>
+      <span>FPS: <b id="tel-fps" class="fps-ok">--</b></span>
+    </div>
+
+    <div id="drawer-panel">
+      <div class="drawer-info">
+        <b>Meta Quest 3S (WebXR Final):</b> <b>Fase 2 (Scan)</b> ativa o scanner nativo do Meta Quest 3 (Room Capture + Mesh/Plane) e <b>Gatilho Esq.</b> trava o mapa • <b>Fase 3 (AR)</b> <b>Analógico Esq.</b> ignorado • <b>Gatilho Esq. (laser)</b> abre portas/capô/mala, abafador, rádio ou troca/guarda ferramenta • <b>Grip Esq.</b> ou <b>Clique Analógico Dir.</b> troca/guarda item na mão (1–4 e Mãos Livres) • <b>X Esq.</b> escala AR (4,5 cm / 7,0 cm) • <b>Y Esq.</b> respawn no laser • <b>Analógico Dir.</b> anda/esterça • <b>Gatilho Dir.</b> acelera/usa ferramenta • <b>Grip Dir.</b> freio/ré ou agacha • <b>A Dir.</b> Drift/Boost ou Pula/Escala • <b>B Dir.</b> embarca/desembarca no S15.<br/>
+        <b>Desktop:</b> <b>WASD</b> mover/dirigir • <b>B</b> embarcar/desembarcar • <b>Espaço</b> Drift Boost (S15) ou Pular (a pé) • <b>1–5</b> equipamento (5 = guardar) • <b>Q</b> usar ferramenta • <b>C</b> agachar • <b>H</b> abafador • <b>O/M/P</b> portas/capô/mala • <b>L</b> faróis • <b>F</b> câmera • <b>Clique</b> direto nas peças/cabeça/rádio.
+      </div>
+      <div class="drawer-grid">
+        <button id="btn-earmuffs" class="tac-btn">🎧 Abafador: Pescoço (H)</button>
+        <button id="btn-crouch" class="tac-btn">🦵 Agachar (C)</button>
+        <button id="btn-radio" class="tac-btn">📻 Rádio Pit (T)</button>
+        <button id="btn-lights" class="tac-btn cyan-on">💡 Faróis S15: ON (L)</button>
+        <button id="btn-scale" class="tac-btn">📏 Escala AR: 7,0 cm (E)</button>
+        <button id="btn-recall" class="tac-btn">📍 Trazer Duo (R)</button>
+        <button id="btn-cam" class="tac-btn">✋ Câm: Livre 360° (F)</button>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL: PERFIL DO CRIADOR -->
-  <div id="creatorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" role="dialog" aria-modal="true">
-    <div class="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface shadow-2xl">
-      <button id="btnCloseCreatorModal" type="button" onclick="closeCreatorModal(true)" aria-label="Fechar perfil" class="quest-target absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg/90 text-slate-200 backdrop-blur transition hover:border-xr-cyan hover:text-white">
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-      <div id="creatorModalContent"></div>
-    </div>
-  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+    import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 
-  <!-- MODAL: PUBLICAR EXPERIÊNCIA -->
-  <div id="publishModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" role="dialog" aria-modal="true">
-    <div class="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface p-5 shadow-2xl sm:p-8">
-      <button id="btnClosePublishModal" type="button" onclick="closePublishModal()" aria-label="Fechar publicação" class="quest-target absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg text-slate-200 transition hover:border-xr-cyan hover:text-white">
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
+    // =========================================================================
+    // 1. CONSTANTES, ESCALAS AR (APENAS 2 ESCALAS) & ESTADO GLOBAL
+    // =========================================================================
+    const AR_SCALES = [
+      { label: '4,5 cm (Mesa)',   short: '4,5 cm', factor: 0.0388 },
+      { label: '7,0 cm (Padrão)', short: '7,0 cm', factor: 0.0603 }
+    ];
+    let arScaleIdx = 1; // Padrão 7,0 cm
+    const DISABLE_LEFT_THUMBSTICK = true;
+    const ENG_SCALE = 0.74; // Proporção real exata: 1,78m de altura ao lado de um S15 de 1,28m!
 
-      <div id="publishFormView">
-        <div class="mb-6 pr-8">
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-xr-cyan/40 bg-xr-cyan/10 px-3 py-1 text-xs font-bold text-xr-cyan">
-            Publicação Direta • Sem Login
-          </span>
-          <h2 class="mt-3 text-2xl font-black text-white">Publicar Experiência na WXRW</h2>
-          <p class="mt-1 text-sm text-slate-400">
-            Envie o link HTTPS da sua experiência WebXR com foto de capa, vídeo de demonstração ou os dois.
-          </p>
-        </div>
-
-        <form id="publishForm" class="space-y-4">
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label for="fCreatorName" class="mb-1 block text-xs font-semibold text-slate-300">Nome do Criador *</label>
-              <input id="fCreatorName" name="creator_name" required placeholder="Ex: Rafael Lacerda" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
-            </div>
-            <div>
-              <label for="fCreatorHandle" class="mb-1 block text-xs font-semibold text-slate-300">@Handle do Criador *</label>
-              <div class="relative">
-                <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-xr-cyan">@</span>
-                <input id="fCreatorHandle" name="creator_handle" required placeholder="rafaellacerda3d" class="w-full rounded-xl border border-xr-border bg-xr-bg py-2.5 pl-8 pr-3.5 text-sm text-white outline-none focus:border-xr-cyan" />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label for="fCreatorLink" class="mb-1 block text-xs font-semibold text-slate-300">Link Social do Criador (opcional: Instagram, YouTube, GitHub)</label>
-            <input id="fCreatorLink" name="creator_link" type="url" placeholder="https://instagram.com/seu_perfil" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label for="fTitle" class="mb-1 block text-xs font-semibold text-slate-300">Título da Experiência *</label>
-              <input id="fTitle" name="title" required placeholder="Ex: HeliCyber 2099 MR" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
-            </div>
-            <div>
-              <label for="fCategory" class="mb-1 block text-xs font-semibold text-slate-300">Categoria *</label>
-              <select id="fCategory" name="category" required class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan">
-                <option value="Simuladores">Simuladores</option>
-                <option value="Realidade Mista">Realidade Mista</option>
-                <option value="Jogos Experimentais">Jogos Experimentais</option>
-                <option value="Arte Imersiva">Arte Imersiva</option>
-                <option value="Educação">Educação</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <span class="mb-1.5 block text-xs font-semibold text-slate-300">Compatibilidade (selecione uma ou mais)</span>
-            <div class="flex flex-wrap gap-2">
-              <label class="cursor-pointer">
-                <input type="checkbox" name="compat" value="MR" class="peer sr-only" checked />
-                <span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 transition peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">MR</span>
-              </labeOP = 1;
+    // Fases WebXR: 1 = Desktop 2D (piso limpo, sem pista 2D) | 2 = AR Scan ao vivo | 3 = AR Gameplay (Grid Congelada)
+    const PHASE_1_DESKTOP = 1;
     const PHASE_2_AR_SCAN = 2;
     const PHASE_3_AR_GAMEPLAY = 3;
     let experiencePhase = PHASE_1_DESKTOP;
