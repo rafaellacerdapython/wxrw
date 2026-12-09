@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WXRW — Web XR World | Descubra e experimente mundos WebXR</title>
+  <meta name="description" content="Vitrine e diretório de descoberta de experiências WebXR para Meta Quest, celular e desktop." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            xr: {
+              bg: '#07090E',
+              surface: '#10141F',
+              surface2: '#151B2A',
+              border: '#1E2638',
+              cyan: '#00E5FF',
+              violet: '#7C4DFF'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    html, body { background-color: #07090E; color: #F4F7FC; font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+    body {
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(0, 229, 255, 0.08), transparent 34%),
+        radial-gradient(circle at 88% 8%, rgba(124, 77, 255, 0.09), transparent 36%);
+      min-height: 100vh;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .btn-xr-primary {
+      background: linear-gradient(135deg, #00E5FF 0%, #7C4DFF 100%);
+      color: #060911; font-weight: 800;
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.24);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-xr-primary:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(0, 229, 255, 0.4); }
+    .xr-card { transition: transform 0.2s ease, border-color 0.2s ease; }
+    .xr-card:hover { transform: translateY(-4px); border-color: rgba(0, 229, 255, 0.45); }
+    body.quest-mode { font-size: 18px; }
+    body.quest-mode .quest-target { padding: 0.85rem 1.3rem !important; font-size: 1.05rem !important; }
+    body.quest-mode .quest-chip { padding: 0.55rem 1.1rem !important; font-size: 0.98rem !important; }
+  </style>
+</head>
+<body class="antialiased selection:bg-xr-cyan/30 selection:text-white">
+
+  <!-- CABEÇALHO -->
+  <header class="sticky top-0 z-40 border-b border-xr-border bg-xr-bg/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <button type="button" onclick="resetAllFilters()" class="group flex items-center gap-3 rounded-xl text-left">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-xr-cyan to-xr-violet p-[2px] shadow-lg shadow-xr-cyan/20">
+          <div class="flex h-full w-full items-center justify-center rounded-[10px] bg-xr-bg">
+            <svg class="h-5 w-5 text-xr-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M2 8.5C2 6.57 3.57 5 5.5 5h13C20.43 5 22 6.57 22 8.5v6c0 1.93-1.57 3.5-3.5 3.5h-2.18a2 2 0 0 1-1.66-.89l-1.33-2a1.6 1.6 0 0 0-2.66 0l-1.33 2a2 2 0 0 1-1.66.89H5.5C3.57 18 2 16.43 2 14.5v-6Z"/>
+              <circle cx="8" cy="11.5" r="1.5" fill="currentColor" stroke="none"/>
+              <circle cx="16" cy="11.5" r="1.5" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <span class="block text-xl font-black tracking-tight text-white">WXRW</span>
+          <span class="block text-[11px] font-medium text-slate-400">Web XR World</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btnQuestMode" type="button" onclick="toggleQuestMode()" class="quest-target flex items-center gap-2 rounded-xl border border-xr-border bg-xr-surface px-3 py-2 text-xs font-semibold text-slate-200 hover:border-xr-cyan/50 sm:text-sm">
+          <svg class="h-4 w-4 text-xr-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M9 12h.01M15 12h.01"/></svg>
+          <span class="hidden sm:inline">Modo Quest</span>
+          <span id="questModeDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+        </button>
+
+        <button type="button" onclick="openPublishModal()" class="quest-target btn-xr-primary flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:px-4 sm:text-sm">
+          + Publicar Experiência
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO -->
+  <main class="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
+    <section class="mb-8 rounded-3xl border border-xr-border bg-xr-surface/80 p-5 shadow-2xl sm:p-8">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 rounded-full border border-xr-cyan/30 bg-xr-cyan/10 px-3 py-1 text-xs font-bold text-xr-cyan">
+            <span class="h-1.5 w-1.5 rounded-full bg-xr-cyan"></span>
+            <span>Meta Quest • Celular • Desktop</span>
+          </div>
+          <h1 class="mt-3 text-2xl font-black tracking-tight text-white sm:text-4xl">Descubra e experimente mundos WebXR em 1 clique</h1>
+          <p class="mt-2 text-sm text-slate-400 sm:text-base">Explore criações independentes em Realidade Mista e VR direto no navegador, sem instalar nada.</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3 lg:shrink-0">
+          <div class="rounded-2xl border border-xr-border bg-xr-bg/90 px-3.5 py-3 text-center sm:px-5">
+            <p id="statTotalExps" class="text-lg font-black text-white sm:text-2xl">0</p>
+            <p class="text-[11px] font-medium text-slate-400">Experiências</p>
+          </div>
+          <div class="rounded-2xl border border-xr-border bg-xr-bg/90 px-3.5 py-3 text-center sm:px-5">
+            <p id="statTotalCreators" class="text-lg font-black text-white sm:text-2xl">0</p>
+            <p class="text-[11px] font-medium text-slate-400">Criadores</p>
+          </div>
+          <div class="rounded-2xl border border-xr-cyan/30 bg-xr-cyan/5 px-3.5 py-3 text-center sm:px-5">
+            <p id="statTotalLaunches" class="text-lg font-black text-xr-cyan sm:text-2xl">0</p>
+            <p class="text-[11px] font-medium text-xr-cyan/80">Sessões</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6">
+        <input id="searchInput" type="search" placeholder="Buscar por título, descrição, categoria ou @criador..." class="w-full rounded-2xl border border-xr-border bg-xr-bg px-4 py-3.5 text-sm text-white placeholder-slate-400 outline-none focus:border-xr-cyan sm:text-base" />
+      </div>
+    </section>
+
+    <section class="mb-7 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <div id="categoryFilters" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"></div>
+        <span id="resultsCount" class="hidden shrink-0 text-xs font-semibold text-slate-400 md:inline"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-xr-border bg-xr-surface/70 p-3 sm:px-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-bold uppercase tracking-wider text-slate-400">Compatibilidade:</span>
+          <div id="compatFilters" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <button id="btnFilterFavorites" type="button" onclick="toggleFavoritesFilter()" class="quest-chip flex items-center gap-1.5 rounded-xl border border-xr-border bg-xr-bg px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-rose-400/60">
+          <span>♥ Favoritos</span>
+          <span id="favoritesCountBadge" class="rounded-full bg-xr-surface px-1.5 py-0.5 text-[10px]">0</span>
+        </button>
+      </div>
+    </section>
+
+    <section>
+      <div id="loadingState" class="hidden rounded-3xl border border-xr-border bg-xr-surface/50 px-6 py-16 text-center">
+        <div class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-xr-cyan border-t-transparent"></div>
+        <p class="text-sm font-semibold text-slate-300">Carregando experiências WebXR...</p>
+      </div>
+
+      <div id="catalogGrid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+
+      <div id="emptyState" class="hidden rounded-3xl border border-dashed border-xr-border bg-xr-surface/50 px-6 py-16 text-center">
+        <h3 class="text-lg font-bold text-white">Nenhuma experiência encontrada</h3>
+        <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">Ainda não há experiências neste filtro ou o catálogo está esperando a primeira publicação.</p>
+        <div class="mt-5 flex flex-wrap justify-center gap-3">
+          <button type="button" onclick="resetAllFilters()" class="quest-target rounded-xl border border-xr-border bg-xr-bg px-4 py-2 text-sm font-bold text-slate-200 hover:border-xr-cyan">Limpar filtros</button>
+          <button type="button" onclick="openPublishModal()" class="quest-target btn-xr-primary rounded-xl px-5 py-2 text-sm">+ Publicar agora</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="border-t border-xr-border bg-xr-surface/50">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-center sm:flex-row sm:px-6 sm:text-left">
+      <div>
+        <span class="text-base font-black text-white">WXRW</span>
+        <span class="text-xs text-slate-400"> • Web XR World</span>
+      </div>
+      <div class="inline-flex items-center gap-2 rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-medium text-slate-300">
+        <span id="connectionStatusDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+        <span id="connectionStatusText">Conectando ao Supabase...</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL DETALHES -->
+  <div id="expModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6">
+    <div class="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface shadow-2xl">
+      <button type="button" onclick="closeExpModal(true)" class="quest-target absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg/90 text-slate-200 hover:border-xr-cyan">✕</button>
+      <div id="expModalContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CRIADOR -->
+  <div id="creatorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6">
+    <div class="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface shadow-2xl">
+      <button type="button" onclick="closeCreatorModal(true)" class="quest-target absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg/90 text-slate-200 hover:border-xr-cyan">✕</button>
+      <div id="creatorModalContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PUBLICAR -->
+  <div id="publishModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6">
+    <div class="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-xr-border bg-xr-surface p-5 shadow-2xl sm:p-8">
+      <button type="button" onclick="closePublishModal()" class="quest-target absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-xr-bg text-slate-200 hover:border-xr-cyan">✕</button>
+
+      <div id="publishFormView">
+        <span class="inline-flex rounded-full border border-xr-cyan/40 bg-xr-cyan/10 px-3 py-1 text-xs font-bold text-xr-cyan">Publicação Direta • Sem Login</span>
+        <h2 class="mt-3 text-2xl font-black text-white">Publicar Experiência na WXRW</h2>
+
+        <form id="publishForm" class="mt-5 space-y-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">Nome do Criador *</label>
+              <input name="creator_name" required placeholder="Ex: Rafael Lacerda" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">@Handle do Criador *</label>
+              <input id="fCreatorHandle" name="creator_handle" required placeholder="rafaellacerda3d" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Link Social (opcional)</label>
+            <input name="creator_link" type="url" placeholder="https://instagram.com/seu_perfil" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">Título da Experiência *</label>
+              <input name="title" required placeholder="Ex: Nissan Silvia S15 D1" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">Categoria *</label>
+              <select name="category" required class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan">
+                <option value="Simuladores">Simuladores</option>
+                <option value="Realidade Mista">Realidade Mista</option>
+                <option value="Jogos Experimentais">Jogos Experimentais</option>
+                <option value="Arte Imersiva">Arte Imersiva</option>
+                <option value="Educação">Educação</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="mb-1.5 block text-xs font-semibold text-slate-300">Compatibilidade</span>
+            <div class="flex flex-wrap gap-2">
+              <label class="cursor-pointer"><input type="checkbox" name="compat" value="MR" class="peer sr-only" checked /><span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">MR</span></label>
+              <label class="cursor-pointer"><input type="checkbox" name="compat" value="VR 360°" class="peer sr-only" /><span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">VR 360°</span></label>
+              <label class="cursor-pointer"><input type="checkbox" name="compat" value="Controles" class="peer sr-only" checked /><span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">Controles</span></label>
+              <label class="cursor-pointer"><input type="checkbox" name="compat" value="Mãos Livres" class="peer sr-only" /><span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">Mãos Livres</span></label>
+              <label class="cursor-pointer"><input type="checkbox" name="compat" value="Meta Quest" class="peer sr-only" checked /><span class="inline-flex rounded-full border border-xr-border bg-xr-bg px-3.5 py-1.5 text-xs font-bold text-slate-300 peer-checked:border-xr-cyan peer-checked:bg-xr-cyan/15 peer-checked:text-xr-cyan">Meta Quest</span></label>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Link da Experiência WebXR (HTTPS) *</label>
+            <input name="launch_url" type="url" required placeholder="https://rafaellacerdapython.github.io/Simulator-car-Miniature-/" class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Descrição curta *</label>
+            <textarea name="description" rows="3" maxlength="400" required placeholder="Descreva sua experiência WebXR..." class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan"></textarea>
+          </div>
+
+          <div class="rounded-2xl border border-xr-border bg-xr-bg/70 p-4">
+            <span class="mb-2 block text-xs font-bold text-slate-200">Foto de Capa</span>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input id="fCoverFile" type="file" accept="image/*" class="block w-full rounded-xl border border-xr-border bg-xr-surface px-2.5 py-2 text-xs text-slate-300" />
+              <input id="fCoverUrl" name="cover_url" type="url" placeholder="Ou URL da capa https://..." class="w-full rounded-xl border border-xr-border bg-xr-surface px-3 py-2 text-xs text-white outline-none focus:border-xr-cyan" />
+            </div>
+            <div id="coverPreviewWrap" class="mt-3 hidden overflow-hidden rounded-xl border border-xr-border">
+              <img id="coverPreviewImg" src="" alt="Preview" class="aspect-video w-full object-cover" />
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Vídeo Demo (YouTube/MP4, opcional)</label>
+            <input name="video_url" type="url" placeholder="https://youtube.com/watch?v=..." class="w-full rounded-xl border border-xr-border bg-xr-bg px-3.5 py-2.5 text-sm text-white outline-none focus:border-xr-cyan" />
+          </div>
+
+          <p id="publishErrorMsg" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300"></p>
+
+          <div class="flex justify-end gap-3 pt-2">
+            <button type="button" onclick="closePublishModal()" class="quest-target rounded-xl border border-xr-border bg-xr-bg px-4 py-2.5 text-sm font-semibold text-slate-300">Cancelar</button>
+            <button id="btnSubmitPublish" type="submit" class="quest-target btn-xr-primary rounded-xl px-6 py-2.5 text-sm">Publicar Experiência</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="publishSuccessView" class="hidden py-6 text-center">
+        <h3 class="text-2xl font-black text-white">Experiência publicada!</h3>
+        <p class="mt-2 text-sm text-slate-300">Sua experiência já está no ar na WXRW!</p>
+        <div class="mt-5 rounded-2xl border border-xr-border bg-xr-bg p-4">
+          <p id="publishShareLinkText" class="truncate rounded-xl bg-xr-surface px-3 py-2 text-xs font-mono text-xr-cyan"></p>
+          <div class="mt-3 flex flex-wrap justify-center gap-2">
+            <button type="button" onclick="copyLastPublishedLink()" class="quest-target btn-xr-primary rounded-xl px-5 py-2.5 text-xs sm:text-sm">Copiar Link</button>
+            <button type="button" onclick="openLastPublishedExp()" class="quest-target rounded-xl border border-xr-border bg-xr-surface px-5 py-2.5 text-xs font-bold text-white sm:text-sm">Abrir Experiência</button>
+          </div>
+        </div>
+        <button type="button" onclick="closePublishModal()" class="quest-target mt-6 rounded-xl border border-xr-border px-5 py-2 text-xs font-semibold text-slate-300">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="pointer-events-none fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 px-4"></div>
+
+  <script>
+    const CONFIG = {
+      SUPABASE_URL: 'https://qntscxhqtqukvompkksk.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_E5PkskzJ3OKNPT5HMDmsLg_5oz86YyJ',
+      STORAGE_BUCKET: 'covers'
+    };
+
+    const CATEGORIES = ['Todos', 'Simuladores', 'Realidade Mista', 'Jogos Experimentais', 'Arte Imersiva', 'Educação'];
+    const COMPAT_OPTIONS = ['MR', 'VR 360°', 'Controles', 'Mãos Livres', 'Meta Quest'];
+
+    const state = {
+      supabase: null,
+      isConnected: false,
+      creators: [],
+      experiences: [],
+      favorites: [],
+      selectedCategory: 'Todos',
+      selectedCompat: null,
+      onlyFavorites: false,
+      searchQuery: '',
+      questMode: false,
+      activeExpSlug: null,
+      lastPublishedSlug: null,
+      selectedCoverFile: null
+    };
+
+    const fmtNum = n => new Intl.NumberFormat('pt-BR').format(Number(n) || 0);
+    const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const sanitizeHandle = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_]/g, '').slice(0, 30);
+
+    function sanitizeLaunchUrl(url) {
+      const clean = String(url || '').trim();
+      if (!clean) return '#';
+      if (/^https?:\/\//i.test(clean)) return clean.replace(/^http:\/\//i, 'https://');
+      return 'https://' + clean.replace(/^\/+/, '');
+    }
+
+    function generateSlug(title) {
+      const base = String(title || 'exp').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48);
+      return (base || 'exp') + '-' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      if (!c) return;
+      const el = document.createElement('div');
+      const tone = type === 'success' ? 'border-xr-cyan/50 text-xr-cyan' : type === 'error' ? 'border-rose-500/50 text-rose-300' : 'border-xr-border text-white';
+      el.className = `pointer-events-auto max-w-md rounded-2xl border ${tone} bg-xr-surface/95 px-4 py-3 text-center text-sm font-semibold shadow-2xl`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function copyText(text, msg = 'Link copiado!') {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(msg, 'success'); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    function extractYouTubeId(url) {
+      const m = String(url || '').match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function parseVideoEmbed(url) {
+      if (!url) return null;
+      const yt = extractYouTubeId(url);
+      if (yt) return { type: 'iframe', src: `https://www.youtube.com/embed/${yt}?rel=0` };
+      const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (vm) return { type: 'iframe', src: `https://player.vimeo.com/video/${vm[1]}` };
+      if (/\.(mp4|webm)(\?.*)?$/i.test(url)) return { type: 'video', src: url };
+      return null;
+    }
+
+    function makeFallbackCover(cat) {
+      const label = esc((cat || 'WEBXR').toUpperCase().slice(0, 14));
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#0B1426"/><circle cx="270" cy="30" r="65" fill="#7C4DFF" fill-opacity="0.2"/><text x="160" y="95" text-anchor="middle" fill="#00E5FF" font-family="sans-serif" font-size="16" font-weight="800">${label}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function resolveCardCover(exp) {
+      if (exp.cover_url) return exp.cover_url;
+      const yt = extractYouTubeId(exp.video_url);
+      return yt ? `https://img.youtube.com/vi/${yt}/hqdefault.jpg` : makeFallbackCover(exp.category);
+    }
+
+    function getCreator(handle) {
+      return state.creators.find(c => c.handle === handle) || { handle: handle || 'criador', name: handle || 'Criador WebXR', social_url: '' };
+    }
+
+    function toggleFavorite(slug) {
+      const i = state.favorites.indexOf(slug);
+      if (i >= 0) { state.favorites.splice(i, 1); showToast('Removido dos favoritos'); }
+      else { state.favorites.push(slug); showToast('Salvo nos favoritos!', 'success'); }
+      try { localStorage.setItem('wxrw_favs', JSON.stringify(state.favorites)); } catch {}
+      document.getElementById('favoritesCountBadge').textContent = state.favorites.length;
+      renderCatalog();
+      if (state.activeExpSlug === slug) {
+        const exp = state.experiences.find(e => e.slug === slug);
+        if (exp) renderExpModal(exp);
+      }
+    }
+
+    function toggleFavoritesFilter() {
+      state.onlyFavorites = !state.onlyFavorites;
+      document.getElementById('btnFilterFavorites').classList.toggle('border-rose-400', state.onlyFavorites);
+      renderCatalog();
+    }
+
+    function toggleQuestMode() {
+      state.questMode = !state.questMode;
+      document.body.classList.toggle('quest-mode', state.questMode);
+      document.getElementById('questModeDot').className = state.questMode ? 'h-2 w-2 rounded-full bg-xr-cyan' : 'h-2 w-2 rounded-full bg-slate-500';
+      showToast(state.questMode ? 'Modo Quest ativado' : 'Modo Quest desativado');
+    }
+
+    async function initSupabaseAndLoad() {
+      document.getElementById('loadingState').classList.remove('hidden');
+      try {
+        state.supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+        const [expRes, creatorRes] = await Promise.all([
+          state.supabase.from('experiences').select('*').eq('status', 'published').order('created_at', { ascending: false }),
+          state.supabase.from('creators').select('*')
+        ]);
+        if (expRes.error) throw expRes.error;
+        if (creatorRes.error) throw creatorRes.error;
+
+        state.creators = creatorRes.data || [];
+        state.experiences = (expRes.data || []).map(r => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [] }));
+        state.isConnected = true;
+        document.getElementById('connectionStatusDot').className = 'h-2 w-2 rounded-full bg-emerald-400';
+        document.getElementById('connectionStatusText').textContent = 'Conectado ao Supabase';
+      } catch (err) {
+        document.getElementById('connectionStatusDot').className = 'h-2 w-2 rounded-full bg-rose-500';
+        document.getElementById('connectionStatusText').textContent = 'Erro Supabase: ' + (err.message || 'rede');
+        showToast('Erro ao carregar dados: ' + (err.message || 'conexão'), 'error');
+      } finally {
+        document.getElementById('loadingState').classList.add('hidden');
+        renderStats();
+        renderCatalog();
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('exp')) openExpModal(params.get('exp'), false);
+        else if (params.get('creator')) openCreatorModal(params.get('creator'), false);
+      }
+    }
+
+    async function trackMetric(exp, metric) {
+      if (!exp) return;
+      if (metric === 'view') exp.views = (exp.views || 0) + 1;
+      if (metric === 'launch') exp.launches = (exp.launches || 0) + 1;
+      renderStats();
+      renderCatalog();
+      if (state.isConnected && state.supabase) {
+        try { await state.supabase.rpc(metric === 'view' ? 'increment_view' : 'increment_launch', { exp_slug: exp.slug }); } catch {}
+      }
+    }
+
+    function launchExperience(slug) {
+      const exp = state.experiences.find(e => e.slug === slug);
+      if (!exp) return;
+      trackMetric(exp, 'launch');
+      showToast(`Abrindo "${exp.title}"...`, 'success');
+      if (state.activeExpSlug === slug) renderExpModal(exp);
+    }
+
+    function renderStats() {
+      document.getElementById('statTotalExps').textContent = fmtNum(state.experiences.length);
+      document.getElementById('statTotalCreators').textContent = fmtNum(new Set(state.experiences.map(e => e.creator_handle)).size);
+      document.getElementById('statTotalLaunches').textContent = fmtNum(state.experiences.reduce((s, e) => s + (e.launches || 0), 0));
+    }
+
+    function renderFilters() {
+      document.getElementById('categoryFilters').innerHTML = CATEGORIES.map(cat => `
+        <button type="button" onclick="setCategory('${cat}')" class="quest-chip shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold sm:text-sm ${
+          state.selectedCategory === cat ? 'border-xr-cyan bg-xr-cyan/15 text-xr-cyan' : 'border-xr-border bg-xr-surface text-slate-300'
+        }">${cat}</button>
+      `).join('');
+
+      document.getElementById('compatFilters').innerHTML = COMPAT_OPTIONS.map(opt => `
+        <button type="button" onclick="toggleCompat('${opt}')" class="quest-chip rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+          state.selectedCompat === opt ? 'border-xr-violet bg-xr-violet/20 text-white' : 'border-xr-border bg-xr-bg text-slate-400'
+        }">${opt}</button>
+      `).join('');
+    }
+
+    function setCategory(cat) { state.selectedCategory = cat; renderFilters(); renderCatalog(); }
+    function toggleCompat(opt) { state.selectedCompat = state.selectedCompat === opt ? null : opt; renderFilters(); renderCatalog(); }
+    function resetAllFilters() {
+      state.selectedCategory = 'Todos'; state.selectedCompat = null; state.onlyFavorites = false; state.searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      renderFilters(); renderCatalog();
+    }
+
+    function renderCatalog() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const items = state.experiences.filter(exp => {
+        if (state.selectedCategory !== 'Todos' && exp.category !== state.selectedCategory) return false;
+        if (state.selectedCompat && !(exp.tags || []).includes(state.selectedCompat)) return false;
+        if (state.onlyFavorites && !state.favorites.includes(exp.slug)) return false;
+        if (q) {
+          const c = getCreator(exp.creator_handle);
+          const hay = `${exp.title} ${exp.description} ${exp.category} ${c.name} @${c.handle} ${(exp.tags || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('resultsCount').textContent = `${items.length} experiências`;
+      const grid = document.getElementById('catalogGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = items.map(exp => {
+        const c = getCreator(exp.creator_handle);
+        const isFav = state.favorites.includes(exp.slug);
+        const fb = makeFallbackCover(exp.category);
+        return `
+          <article class="xr-card flex flex-col overflow-hidden rounded-2xl border border-xr-border bg-xr-surface">
+            <div class="relative aspect-video w-full overflow-hidden bg-xr-bg">
+              <button type="button" onclick="openExpModal('${exp.slug}')" class="h-full w-full text-left">
+                <img src="${esc(resolveCardCover(exp))}" alt="${esc(exp.title)}" onerror="this.onerror=null;this.src='${fb}';" class="h-full w-full object-cover" />
+              </button>
+              <span class="pointer-events-none absolute left-3 top-3 rounded-lg bg-xr-bg/85 px-2.5 py-1 text-[10px] font-bold text-slate-100">${esc(exp.category)}</span>
+              <button type="button" onclick="toggleFavorite('${exp.slug}')" class="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-xr-bg/80 ${isFav ? 'text-rose-400' : 'text-slate-300'}">♥</button>
+            </div>
+            <div class="flex flex-1 flex-col p-4">
+              <button type="button" onclick="openExpModal('${exp.slug}')" class="text-left text-base font-extrabold text-white hover:text-xr-cyan">${esc(exp.title)}</button>
+              <button type="button" onclick="openCreatorModal('${esc(c.handle)}')" class="mt-1 w-fit text-xs font-semibold text-xr-cyan">@${esc(c.handle)}</button>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                ${(exp.tags || []).map(t => `<span class="rounded-md border border-xr-border bg-xr-bg px-2 py-0.5 text-[10px] font-semibold text-slate-300">${esc(t)}</span>`).join('')}
+              </div>
+              <div class="mt-auto flex items-center justify-between border-t border-xr-border/80 pt-3.5 mt-4">
+                <div class="flex items-center gap-3 text-xs font-semibold text-slate-400">
+                  <span>👁 ${fmtNum(exp.views)}</span>
+                  <span class="text-xr-cyan">▶ ${fmtNum(exp.launches)}</span>
+                </div>
+                <button type="button" onclick="openExpModal('${exp.slug}')" class="quest-target rounded-xl border border-xr-cyan/40 bg-xr-cyan/10 px-3 py-1.5 text-xs font-bold text-xr-cyan hover:bg-xr-cyan hover:text-xr-bg">Detalhes</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openExpModal(slug, updateUrl = true) {
+      const exp = state.experiences.find(e => e.slug === slug);
+      if (!exp) return;
+      closeCreatorModal(false);
+      state.activeExpSlug = slug;
+      trackMetric(exp, 'view');
+      renderExpModal(exp);
+      const modal = document.getElementById('expModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('exp', slug);
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    function renderExpModal(exp) {
+      const c = getCreator(exp.creator_handle);
+      const isFav = state.favorites.includes(exp.slug);
+      const videoEmbed = parseVideoEmbed(exp.video_url);
+      const shareUrl = `${window.location.origin}${window.location.pathname}?exp=${exp.slug}`;
+      const fb = makeFallbackCover(exp.category);
+      const targetUrl = sanitizeLaunchUrl(exp.launch_url);
+
+      document.getElementById('expModalContent').innerHTML = `
+        <div class="relative aspect-video w-full overflow-hidden bg-xr-bg">
+          <div id="expMediaCover" class="h-full w-full">
+            <img src="${esc(resolveCardCover(exp))}" alt="${esc(exp.title)}" onerror="this.onerror=null;this.src='${fb}';" class="h-full w-full object-cover" />
+          </div>
+          ${videoEmbed ? `
+            <div id="expMediaVideo" class="hidden h-full w-full bg-black">
+              ${videoEmbed.type === 'iframe'
+                ? `<iframe class="h-full w-full" src="${videoEmbed.src}" frameborder="0" allowfullscreen></iframe>`
+                : `<video class="h-full w-full" controls src="${esc(videoEmbed.src)}"></video>`}
+            </div>
+            <div class="absolute bottom-4 left-4 z-10 flex gap-1.5 rounded-xl bg-xr-bg/85 p-1">
+              <button id="btnTabCover" type="button" onclick="switchExpMedia('cover')" class="rounded-lg bg-xr-cyan px-3 py-1.5 text-xs font-bold text-xr-bg">Capa</button>
+              <button id="btnTabVideo" type="button" onclick="switchExpMedia('video')" class="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-200">▶ Assistir Demo</button>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <div class="flex flex-wrap gap-2">
+            <span class="rounded-lg border border-xr-cyan/40 bg-xr-cyan/10 px-2.5 py-1 text-xs font-bold text-xr-cyan">${esc(exp.category)}</span>
+            ${(exp.tags || []).map(t => `<span class="rounded-lg border border-xr-border bg-xr-bg px-2.5 py-1 text-xs font-semibold text-slate-300">${esc(t)}</span>`).join('')}
+          </div>
+          <h2 class="mt-3 text-2xl font-black text-white sm:text-3xl">${esc(exp.title)}</h2>
+          <p class="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">${esc(exp.description)}</p>
+
+          <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+            <a href="${esc(targetUrl)}" target="_blank" rel="noopener noreferrer" onclick="launchExperience('${exp.slug}')" class="quest-target btn-xr-primary flex flex-1 items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base no-underline">
+              <span>Experimentar Agora ↗</span>
+            </a>
+            <button type="button" onclick="copyText('${shareUrl}', 'Link copiado!')" class="quest-target rounded-2xl border border-xr-border bg-xr-bg px-5 py-4 text-sm font-bold text-slate-200 hover:border-xr-cyan">Copiar Link</button>
+            <button type="button" onclick="toggleFavorite('${exp.slug}')" class="quest-target rounded-2xl border border-xr-border bg-xr-bg px-5 py-4 text-sm font-bold ${isFav ? 'text-rose-300' : 'text-slate-200'}">${isFav ? '♥ Favoritado' : '♡ Favoritar'}</button>
+          </div>
+
+          <div class="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3 rounded-2xl border border-xr-border bg-xr-bg p-4">
+              <div><p class="text-xs text-slate-400">Visualizações</p><p class="mt-1 text-2xl font-black text-white">${fmtNum(exp.views)}</p></div>
+              <div><p class="text-xs text-xr-cyan">Sessões Iniciadas</p><p class="mt-1 text-2xl font-black text-xr-cyan">${fmtNum(exp.launches)}</p></div>
+            </div>
+            <button type="button" onclick="openCreatorModal('${esc(c.handle)}')" class="flex items-center justify-between rounded-2xl border border-xr-border bg-xr-bg p-4 text-left hover:border-xr-cyan">
+              <div><p class="text-xs text-slate-400">Criador</p><p class="text-sm font-bold text-white">${esc(c.name)}</p><p class="text-xs font-semibold text-xr-cyan">@${esc(c.handle)}</p></div>
+              <span class="text-xs font-bold text-slate-300">Perfil →</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function switchExpMedia(tab) {
+      const c = document.getElementById('expMediaCover');
+      const v = document.getElementById('expMediaVideo');
+      if (!c || !v) return;
+      c.classList.toggle('hidden', tab === 'video');
+      v.classList.toggle('hidden', tab !== 'video');
+    }
+
+    function closeExpModal(updateUrl = true) {
+      const m = document.getElementById('expModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      document.getElementById('expModalContent').innerHTML = '';
+      state.activeExpSlug = null;
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('exp');
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    function openCreatorModal(handle, updateUrl = true) {
+      const c = getCreator(handle);
+      const exps = state.experiences.filter(e => e.creator_handle === c.handle);
+      closeExpModal(false);
+      document.getElementById('creatorModalContent').innerHTML = `
+        <div class="p-6 sm:p-8">
+          <h2 class="text-2xl font-black text-white">${esc(c.name)}</h2>
+          <p class="text-sm font-semibold text-xr-cyan">@${esc(c.handle)}</p>
+          <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            ${exps.map(exp => `
+              <div class="rounded-2xl border border-xr-border bg-xr-bg p-4">
+                <p class="font-bold text-white">${esc(exp.title)}</p>
+                <div class="mt-3 flex gap-2">
+                  <a href="${esc(sanitizeLaunchUrl(exp.launch_url))}" target="_blank" rel="noopener noreferrer" onclick="launchExperience('${exp.slug}')" class="flex-1 rounded-xl bg-xr-cyan/15 py-2 text-center text-xs font-bold text-xr-cyan no-underline">Experimentar ↗</a>
+                  <button type="button" onclick="openExpModal('${exp.slug}')" class="rounded-xl border border-xr-border px-3 py-2 text-xs text-slate-300">Detalhes</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      const m = document.getElementById('creatorModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('creator', c.handle);
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    function closeCreatorModal(updateUrl = true) {
+      const m = document.getElementById('creatorModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('creator');
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    function openPublishModal() {
+      document.getElementById('publishFormView').classList.remove('hidden');
+      document.getElementById('publishSuccessView').classList.add('hidden');
+      document.getElementById('publishErrorMsg').classList.add('hidden');
+      const m = document.getElementById('publishModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closePublishModal() {
+      const m = document.getElementById('publishModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function copyLastPublishedLink() {
+      const link = document.getElementById('publishShareLinkText')?.textContent;
+      if (link) copyText(link);
+    }
+
+    function openLastPublishedExp() {
+      const slug = state.lastPublishedSlug;
+      closePublishModal();
+      if (slug) openExpModal(slug);
+    }
+
+    async function handlePublishSubmit(e) {
+      e.preventDefault();
+      const form = e.target;
+      const errEl = document.getElementById('publishErrorMsg');
+      const btn = document.getElementById('btnSubmitPublish');
+      errEl.classList.add('hidden');
+
+      const fd = new FormData(form);
+      const creatorName = String(fd.get('creator_name') || '').trim();
+      const creatorHandle = sanitizeHandle(fd.get('creator_handle'));
+      const creatorLink = String(fd.get('creator_link') || '').trim();
+      const title = String(fd.get('title') || '').trim();
+      const category = String(fd.get('category') || 'Simuladores');
+      const launchUrl = sanitizeLaunchUrl(fd.get('launch_url'));
+      const description = String(fd.get('description') || '').trim();
+      const videoUrl = String(fd.get('video_url') || '').trim();
+      const coverUrlInput = String(fd.get('cover_url') || '').trim();
+      const tags = fd.getAll('compat').map(String);
+
+      if (!creatorHandle) { errEl.textContent = 'Informe um @handle válido.'; errEl.classList.remove('hidden'); return; }
+      if (!state.supabase) { errEl.textContent = 'Sem conexão com o Supabase.'; errEl.classList.remove('hidden'); return; }
+
+      btn.disabled = true; btn.textContent = 'Publicando...';
+
+      try {
+        const slug = generateSlug(title);
+        let finalCoverUrl = coverUrlInput;
+
+        if (state.selectedCoverFile) {
+          const ext = (state.selectedCoverFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+          const filePath = `${slug}-${Date.now()}.${ext}`;
+          const { error: upErr } = await state.supabase.storage.from(CONFIG.STORAGE_BUCKET).upload(filePath, state.selectedCoverFile);
+          if (upErr) throw upErr;
+          finalCoverUrl = state.supabase.storage.from(CONFIG.STORAGE_BUCKET).getPublicUrl(filePath).data.publicUrl;
+        } else if (!finalCoverUrl && videoUrl) {
+          const yt = extractYouTubeId(videoUrl);
+          if (yt) finalCoverUrl = `https://img.youtube.com/vi/${yt}/hqdefault.jpg`;
+        }
+
+        const { data: existingCreator } = await state.supabase.from('creators').select('*').eq('handle', creatorHandle).maybeSingle();
+        let creatorRow = existingCreator;
+        if (!creatorRow) {
+          const { data: insC } = await state.supabase.from('creators').insert({ handle: creatorHandle, name: creatorName, bio: '', avatar_url: '', social_url: creatorLink }).select().single();
+          creatorRow = insC || { handle: creatorHandle, name: creatorName, social_url: creatorLink };
+        }
+
+        const { data: expRow, error: eErr } = await state.supabase.from('experiences').insert({
+          slug, title, description, category, tags, launch_url: launchUrl,
+          cover_url: finalCoverUrl || '', video_url: videoUrl || '', creator_handle: creatorHandle, status: 'published'
+        }).select().single();
+        if (eErr) throw eErr;
+
+        if (!state.creators.some(c => c.handle === creatorRow.handle)) state.creators.unshift(creatorRow);
+        state.experiences.unshift({ ...expRow, tags: Array.isArray(expRow.tags) ? expRow.tags : tags });
+        renderStats(); renderCatalog();
+
+        state.lastPublishedSlug = slug;
+        document.getElementById('publishShareLinkText').textContent = `${window.location.origin}${window.location.pathname}?exp=${slug}`;
+        document.getElementById('publishFormView').classList.add('hidden');
+        document.getElementById('publishSuccessView').classList.remove('hidden');
+        form.reset(); state.selectedCoverFile = null;
+        document.getElementById('coverPreviewWrap').classList.add('hidden');
+        showToast('Experiência publicada!', 'success');
+      } catch (err) {
+        errEl.textContent = 'Erro: ' + (err.message || 'falha ao publicar');
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Publicar Experiência';
+      }
+    }
+
+    function bootstrap() {
+      try { state.favorites = JSON.parse(localStorage.getItem('wxrw_favs') || '[]'); } catch {}
+      document.getElementById('favoritesCountBadge').textContent = state.favorites.length;
+      renderFilters();
+      renderStats();
+
+      document.getElementById('searchInput').addEventListener('input', e => { state.searchQuery = e.target.value; renderCatalog(); });
+      document.getElementById('fCreatorHandle').addEventListener('input', e => { e.target.value = sanitizeHandle(e.target.value); });
+      document.getElementById('fCoverFile').addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        state.selectedCoverFile = f || null;
+        if (f) {
+          document.getElementById('fCoverUrl').value = '';
+          document.getElementById('coverPreviewImg').src = URL.createObjectURL(f);
+          document.getElementById('coverPreviewWrap').classList.remove('hidden');
+        }
+      });
+      document.getElementById('fCoverUrl').addEventListener('input', e => {
+        const v = e.target.value.trim();
+        if (v.startsWith('http')) {
+          state.selectedCoverFile = null;
+          document.getElementById('coverPreviewImg').src = v;
+          document.getElementById('coverPreviewWrap').classList.remove('hidden');
+        }
+      });
+      document.getElementById('publishForm').addEventListener('submit', handlePublishSubmit);
+      initSupabaseAndLoad();
+    }
+
+    window.addEventListener('DOMContentLoaded', bootstrap);
+  </script>
+</body>
+</html>
